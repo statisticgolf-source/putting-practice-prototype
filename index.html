@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Putting — SG &amp; miss-reason drill-down</title>
+<style>
+  :root{
+    --bg:#0f1814; --panel:#16241d; --panel2:#1d3128; --line:#2a4537;
+    --ink:#eaf3ee; --mut:#9bb3a6; --acc:#37d27e; --acc2:#2aa6ff;
+    --warn:#ffb454; --bad:#ff6b6b;
+    --read:#37d27e; --aim:#2aa6ff; --del:#ffb454;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#1a2c22,#0f1814);
+    color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 80px}
+  h1{font-size:22px;margin:0 0 2px;letter-spacing:.2px}
+  .sub{color:var(--mut);margin:0 0 22px;font-size:13px}
+  .sechd{font-size:12px;text-transform:uppercase;letter-spacing:.9px;color:var(--mut);
+    margin:26px 0 12px;border-top:1px solid var(--line);padding-top:18px}
+
+  /* filter / breadcrumb bar */
+  .filters{display:flex;flex-wrap:wrap;gap:14px;background:var(--panel);
+    border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:18px}
+  .fgroup{display:flex;flex-direction:column;gap:6px}
+  .flabel{font-size:11px;text-transform:uppercase;letter-spacing:.7px;color:var(--mut)}
+  .seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;overflow:hidden}
+  .seg button{background:none;border:0;color:var(--mut);padding:6px 10px;font-size:13px;cursor:pointer;
+    border-right:1px solid var(--line)}
+  .seg button:last-child{border-right:0}
+  .seg button.on{background:var(--acc);color:#06160d;font-weight:600}
+  .reset{margin-left:auto;align-self:flex-end;background:none;border:1px solid var(--line);
+    color:var(--mut);border-radius:8px;padding:7px 12px;cursor:pointer;font-size:12px}
+  .reset:hover{color:var(--ink);border-color:var(--mut)}
+
+  /* insight card */
+  .insight{background:linear-gradient(135deg,var(--panel2),var(--panel));
+    border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:6px}
+  .crumb{font-size:12px;color:var(--mut);margin-bottom:10px}
+  .crumb b{color:var(--acc)}
+  .bignum{font-size:34px;font-weight:700;line-height:1;letter-spacing:-.5px}
+  .bignum small{font-size:13px;color:var(--mut);font-weight:400;letter-spacing:0}
+  .comment{margin-top:12px;font-size:15.5px;color:#dcebe0;max-width:74ch}
+  .comment b{color:var(--ink)} .comment .hl{color:var(--warn);font-weight:600}
+  .comment .pos{color:var(--acc);font-weight:600} .comment .neg{color:var(--bad);font-weight:600}
+
+  /* chart grids */
+  .sgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(232px,1fr));gap:14px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .card h3{margin:0 0 2px;font-size:13.5px}
+  .card .hint{color:var(--mut);font-size:11.5px;margin:0 0 6px}
+  svg{display:block;width:100%;height:auto}
+  .vlab{font-size:11px;font-weight:600} .clab{fill:var(--mut);font-size:10px}
+
+  .foot{margin-top:26px;color:var(--mut);font-size:12px;text-align:center}
+
+  /* weakest-putt cards */
+  .weak{display:grid;grid-template-columns:repeat(auto-fit,minmax(218px,1fr));gap:12px}
+  .wchip{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--bad);
+    border-radius:11px;padding:12px 14px;cursor:pointer;transition:border-color .15s}
+  .wchip:hover{border-color:var(--mut)}
+  .wchip .wt{font-size:15px;font-weight:600}
+  .wchip .wm{font-size:12px;color:var(--mut);margin-top:5px}
+  .wchip .wsg{color:var(--bad);font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Putting performance &amp; miss reasons</h1>
+  <p class="sub">Prototype · ~500 synthetic putts · click any bar or weakest-putt card to drill in · all charts share the same filters</p>
+
+  <div class="filters" id="filters"></div>
+
+  <div class="insight">
+    <div class="crumb" id="crumb"></div>
+    <div class="bignum" id="headline"></div>
+    <div class="comment" id="comment"></div>
+  </div>
+
+  <div class="sechd">Your weakest putts — tap to drill straight in</div>
+  <div class="weak" id="weak"></div>
+
+  <div class="sechd">Strokes gained — where you win &amp; lose strokes</div>
+  <div class="sgrid">
+    <div class="card"><h3>SG by distance</h3><p class="hint">Click a band to filter everything below.</p><div id="sg_dist"></div></div>
+    <div class="card"><h3>SG by break</h3><p class="hint">Direction of the break.</p><div id="sg_dir"></div></div>
+    <div class="card"><h3>SG by break amount</h3><p class="hint">How much it moves.</p><div id="sg_amt"></div></div>
+    <div class="card"><h3>SG by slope</h3><p class="hint">Up / flat / downhill.</p><div id="sg_slope"></div></div>
+  </div>
+
+  <div class="sechd">Miss reasons — why those strokes are lost</div>
+  <div class="sgrid">
+    <div class="card"><h3>Coaching buckets</h3><p class="hint">Read vs Aim vs Technique — the headline split.</p><div id="cats"></div></div>
+    <div class="card" style="grid-column:span 2"><h3>Miss reasons, ranked</h3><p class="hint">Share of misses in the current selection. Click a bar to keep only those.</p><div id="reasons"></div></div>
+  </div>
+
+  <p class="foot">Concept sample for the Kenyon putting app · numbers simulated to demonstrate the interaction.</p>
+</div>
+
+<script>
+/* ---------- seeded RNG ---------- */
+let _s=1337; const rnd=()=>{_s=(_s*1103515245+12345)&0x7fffffff;return _s/0x7fffffff;};
+const pick=(a,w)=>{let r=rnd()*w.reduce((x,y)=>x+y,0);for(let i=0;i<a.length;i++){if((r-=w[i])<0)return a[i];}return a[a.length-1];};
+const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+
+/* ---------- dimensions ---------- */
+const DIRS=['LtR','Straight','RtL'];
+const AMTS=['Shallow','Medium','Large'];
+const SLOPES=['Flat','Uphill','Downhill'];
+const DISTS=['<6','7-13','14-23','24-35','>35'];
+const REASONS=['Underread','Overread','Misread','Aim','Stroke','Speed'];
+const CAT={Underread:'Read',Overread:'Read',Misread:'Read',Aim:'Aim',Stroke:'Technique',Speed:'Technique'};
+const RC={Read:'#37d27e',Aim:'#2aa6ff',Technique:'#ffb454'};
+const RCOL={Underread:'#37d27e',Overread:'#7ee2a8',Misread:'#b8f0cf',Aim:'#2aa6ff',Stroke:'#ffd089',Speed:'#ffb454'};
+const ED={'<6':1.15,'7-13':1.55,'14-23':1.82,'24-35':1.98,'>35':2.08};  // expected putts to hole out
+const MAKE={'<6':.82,'7-13':.46,'14-23':.22,'24-35':.10,'>35':.05};     // base make probability
+
+/* ---------- generate putts with a story baked in ---------- */
+function reasonWeights(dir,amt,slope,dist){
+  let w={Underread:1,Overread:1,Misread:1,Aim:1,Stroke:1,Speed:1};
+  if(dir!=='Straight'){
+    if(amt==='Large'){w.Underread+=4;w.Misread+=1.2;}
+    if(amt==='Medium')w.Underread+=1.6;
+    if(amt==='Shallow')w.Overread+=1.2;
+    if(dir==='RtL'){w.Misread+=1.4;w.Aim+=.8;}
+  } else {w.Speed+=1.5;w.Stroke+=1.2;}
+  if(slope==='Downhill'){w.Speed+=2.2;w.Overread+=1.2;}
+  if(slope==='Uphill'){w.Speed+=1.0;w.Underread+=.6;}
+  if(slope==='Flat')w.Aim+=.6;
+  if(dist==='<6'){w.Stroke+=1.4;w.Aim+=1.0;}              // short misses = mechanics/aim
+  if(dist==='>35'||dist==='24-35'){w.Speed+=1.6;w.Underread+=.8;}
+  return w;
+}
+const PUTTS=[];
+for(let i=0;i<500;i++){
+  const dir=pick(DIRS,[3,2,3]);
+  const amt=dir==='Straight'?'Straight':pick(AMTS,[3,3,2]);
+  const slope=pick(SLOPES,[3,3,3]);
+  const dist=pick(DISTS,[5,5,4,3,2]);
+  let mp=MAKE[dist];
+  if(amt==='Large')mp-=.10; if(amt==='Medium')mp-=.04;
+  if(slope==='Downhill')mp-=.06; if(slope==='Uphill')mp+=.02;
+  if(dir==='RtL')mp-=.04;
+  mp=clamp(mp,.02,.97);
+  const made=rnd()<mp;
+  let reason=null;
+  if(!made){const w=reasonWeights(dir,amt,slope,dist);reason=pick(REASONS,REASONS.map(r=>w[r]));}
+  const sg=(made?ED[dist]-1:ED[dist]-2);
+  PUTTS.push({dir,amt,slope,dist,made,reason,sg});
+}
+
+/* ---------- state + filtering ---------- */
+const F={dir:'All',amt:'All',slope:'All',dist:'All',reason:'All'};
+function subset(extra={}){
+  const f={...F,...extra};
+  return PUTTS.filter(p=>
+    (f.dir==='All'||p.dir===f.dir)&&(f.amt==='All'||p.amt===f.amt)&&
+    (f.slope==='All'||p.slope===f.slope)&&(f.dist==='All'||p.dist===f.dist)&&
+    (f.reason==='All'||p.reason===f.reason));
+}
+const misses=s=>s.filter(p=>!p.made);
+const avgSG=s=>s.length?s.reduce((a,p)=>a+p.sg,0)/s.length:0;
+function sgByDim(dim,cats){
+  const sub=subset({[dim]:'All',reason:'All'});
+  return cats.map(c=>{const g=sub.filter(p=>p[dim]===c);return {label:c,key:c,value:avgSG(g),n:g.length};});
+}
+
+/* ---------- generic vertical-bar chart (SVG) ---------- */
+function vbars(elId,data,opts={}){
+  const el=document.getElementById(elId);
+  const signed=opts.signed, fmt=opts.fmt||(v=>v), active=opts.active, fk=opts.filterKey;
+  const n=data.length, bw=46, padL=12, padR=12, padT=20, padB=30;
+  const W=padL+padR+n*bw, H=164, plotH=H-padT-padB;
+  const vals=data.map(d=>d.value);
+  let domMax=Math.max(0,...vals), domMin=Math.min(0,...vals);
+  if(domMax===domMin)domMax=(domMax||1);
+  const range=(domMax-domMin)||1;
+  const yOf=v=>padT+((domMax-v)/range)*plotH, zeroY=yOf(0);
+  let s=`<line x1="${padL}" y1="${zeroY}" x2="${W-padR}" y2="${zeroY}" stroke="var(--line)"/>`;
+  data.forEach((d,i)=>{
+    const x=padL+i*bw+(bw-30)/2, y=yOf(d.value), top=Math.min(y,zeroY), h=Math.max(2,Math.abs(y-zeroY));
+    const col=opts.color?opts.color(d):(signed?sgColor(d.value):'var(--acc)');
+    const lowN=opts.minN&&d.n!=null&&d.n<opts.minN;
+    let dim=(active&&active!=='All'&&active!==d.key)?0.32:0.92;
+    if(lowN)dim=Math.min(dim,0.38);                                   // sample-size dimming
+    const lab=signed?(d.value>0.02?'var(--ink)':d.value<-0.02?'var(--bad)':'var(--mut)'):'var(--ink)';
+    const vy=d.value>=0?top-5:top+h+13;
+    s+=`<g class="vb" data-k="${fk||''}" data-v="${d.key}" style="cursor:${fk?'pointer':'default'}">`+
+       `<rect x="${x}" y="${top}" width="30" height="${h}" rx="4" fill="${col}" opacity="${dim}"/>`+
+       `<text class="vlab" x="${x+15}" y="${vy}" text-anchor="middle" fill="${lab}">${fmt(d.value)}</text>`+
+       `<text class="clab" x="${x+15}" y="${H-11}" text-anchor="middle">${d.label}</text>`+
+       (opts.showN&&d.n!=null?`<text x="${x+15}" y="${H-1}" text-anchor="middle" font-size="8" fill="${lowN?'var(--bad)':'var(--mut)'}">n=${d.n}</text>`:'')+
+       `</g>`;
+  });
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet">${s}</svg>`;
+}
+const sgfmt=v=>(v>=0?'+':'')+v.toFixed(2);
+const pctfmt=v=>v+'%';
+const NEUTRAL='#788c80';
+const sgColor=v=>v>0.02?'var(--acc)':v<-0.02?'var(--bad)':NEUTRAL;   // neutral band ±0.02
+
+/* ---------- filter bar ---------- */
+function seg(key,opts,label){
+  const all=['All',...opts];
+  return `<div class="fgroup"><div class="flabel">${label}</div><div class="seg">`+
+    all.map(o=>`<button data-k="${key}" data-v="${o}" class="${F[key]===o?'on':''}">${o}</button>`).join('')+
+    `</div></div>`;
+}
+function renderFilters(){
+  document.getElementById('filters').innerHTML=
+    seg('dist',DISTS,'Distance (ft)')+seg('dir',DIRS,'Break')+seg('amt',AMTS,'Amount')+
+    seg('slope',SLOPES,'Slope')+`<button class="reset" id="reset">Reset</button>`;
+}
+
+/* ---------- autogenerated coaching comment ---------- */
+function worstSG(){
+  let worst=null;
+  [['dist',DISTS],['dir',DIRS],['amt',AMTS],['slope',SLOPES]].forEach(([dim,cats])=>{
+    sgByDim(dim,cats).forEach(d=>{if(d.n>=15&&(!worst||d.value<worst.value))worst={...d,dim};});
+  });
+  return worst;
+}
+function renderInsight(){
+  const sub=subset(), m=misses(sub), n=sub.length, mr=n?Math.round(100*m.length/n):0;
+  const sg=avgSG(sub);
+  const ctx=[F.dist!=='All'?F.dist+'ft':null,F.dir,F.amt,F.slope].filter(x=>x&&x!=='All');
+  const where=ctx.length?`On <b>${ctx.join(' · ')}</b> putts, `:`Across all your putts, `;
+  let line, head;
+  if(!n){head='—';line='No putts match this filter.';}
+  else{
+    const tally={};REASONS.forEach(r=>tally[r]=0);m.forEach(p=>tally[p.reason]++);
+    const top=REASONS.slice().sort((a,b)=>tally[b]-tally[a])[0];
+    const topPct=m.length?Math.round(100*tally[top]/m.length):0;
+    const cat={Read:0,Aim:0,Technique:0};m.forEach(p=>cat[CAT[p.reason]]++);
+    const topCat=Object.keys(cat).sort((a,b)=>cat[b]-cat[a])[0];
+    const catPct=m.length?Math.round(100*cat[topCat]/m.length):0;
+    const sgSpan=`<span class="${sg>=0?'pos':'neg'}">${sgfmt(sg)}</span>`;
+    head=`${sgfmt(sg)} SG/putt <small>· ${mr}% miss rate · ${n} putts · ${m.length} missed</small>`;
+    if(!ctx.length){
+      const w=worstSG();
+      line=`${where}you're at <b>${sgSpan}</b> strokes gained per putt. <b>${catPct}% of misses are <span class="hl">${topCat}</span></b> errors — your worst single reason is <b>${top}</b>. You bleed the most strokes on <span class="neg">${w.label}${w.dim==='dist'?'ft':''}</span> putts (${sgfmt(w.value)}/putt) — filter into that to see why.`;
+    } else if(mr>=55){
+      line=`${where}you miss <b>${mr}%</b> (${sgSpan} SG) — and it's nearly always <span class="hl">${top.toLowerCase()}</span> (${topPct}% of misses). A clear, coachable pattern worth its own drill.`;
+    } else {
+      line=`${where}you're ${sgSpan} SG/putt, ${mr}% miss, led by <b>${top}</b> (${topPct}%). ${topCat==='Read'?'A reading bias, not a stroke fault.':topCat==='Technique'?'A delivery issue — pace or stroke, not your read.':'An alignment issue at setup.'}`;
+    }
+  }
+  document.getElementById('headline').innerHTML=head;
+  document.getElementById('comment').innerHTML=line;
+  const crumb=[['Dist',F.dist],['Break',F.dir],['Amt',F.amt],['Slope',F.slope],['Reason',F.reason]]
+    .filter(x=>x[1]!=='All').map(x=>`${x[0]}: <b>${x[1]}</b>`).join(' › ');
+  document.getElementById('crumb').innerHTML=crumb?('Zoomed in → '+crumb):'Zoomed out → all putts';
+}
+
+/* ---------- SG + reason charts ---------- */
+function renderCharts(){
+  const sgo={signed:true,fmt:sgfmt,showN:true,minN:12};
+  vbars('sg_dist',sgByDim('dist',DISTS),{...sgo,filterKey:'dist',active:F.dist});
+  vbars('sg_dir', sgByDim('dir',DIRS),  {...sgo,filterKey:'dir', active:F.dir});
+  vbars('sg_amt', sgByDim('amt',AMTS),  {...sgo,filterKey:'amt', active:F.amt});
+  vbars('sg_slope',sgByDim('slope',SLOPES),{...sgo,filterKey:'slope',active:F.slope});
+
+  const m=misses(subset());
+  const cat={Read:0,Aim:0,Technique:0};m.forEach(p=>cat[CAT[p.reason]]++);
+  const tot=m.length||1;
+  vbars('cats',['Read','Aim','Technique'].map(c=>({label:c,key:c,value:Math.round(100*cat[c]/tot)})),
+    {fmt:pctfmt,color:d=>RC[d.key]});
+
+  const tally={};REASONS.forEach(r=>tally[r]=0);m.forEach(p=>tally[p.reason]++);
+  vbars('reasons',REASONS.map(r=>({label:r,key:r,value:m.length?Math.round(100*tally[r]/m.length):0})),
+    {fmt:pctfmt,color:d=>RCOL[d.key],filterKey:'reason',active:F.reason});
+}
+
+/* ---------- (a) weakest-putt cards ---------- */
+function topReason(arr){
+  const t={};REASONS.forEach(r=>t[r]=0);misses(arr).forEach(p=>t[p.reason]++);
+  return REASONS.slice().sort((a,b)=>t[b]-t[a])[0];
+}
+function renderWeakest(){
+  const sub=subset({dir:'All',amt:'All',slope:'All',reason:'All'});  // respects current distance only
+  const combos={};
+  sub.forEach(p=>{const k=p.dir+'|'+p.amt+'|'+p.slope;(combos[k]=combos[k]||[]).push(p);});
+  const ranked=Object.entries(combos).map(([k,arr])=>({k,arr,sg:avgSG(arr),n:arr.length}))
+    .filter(c=>c.n>=8).sort((a,b)=>a.sg-b.sg).slice(0,3);
+  document.getElementById('weak').innerHTML=ranked.map(c=>{
+    const [dir,amt,slope]=c.k.split('|');
+    const mr=Math.round(100*misses(c.arr).length/c.n), r=topReason(c.arr);
+    return `<div class="wchip" data-dir="${dir}" data-amt="${amt}" data-slope="${slope}">
+      <div class="wt">${dir} · ${amt} · ${slope}</div>
+      <div class="wm"><span class="wsg">${sgfmt(c.sg)} SG</span> · ${mr}% miss · ${c.n} putts · mostly <b style="color:var(--ink)">${r}</b></div>
+    </div>`;}).join('')||'<p class="hint">No combination has enough putts under this filter.</p>';
+}
+
+function renderAll(){renderFilters();renderInsight();renderWeakest();renderCharts();}
+
+/* ---------- interactions ---------- */
+document.addEventListener('click',e=>{
+  const b=e.target.closest('.seg button');
+  if(b){F[b.dataset.k]=b.dataset.v;renderAll();return;}
+  if(e.target.id==='reset'){F.dir=F.amt=F.slope=F.dist=F.reason='All';renderAll();return;}
+  const vb=e.target.closest('.vb');
+  if(vb&&vb.dataset.k){const k=vb.dataset.k;F[k]=(F[k]===vb.dataset.v)?'All':vb.dataset.v;renderAll();return;}
+  const wc=e.target.closest('.wchip');
+  if(wc){F.dir=wc.dataset.dir;F.amt=wc.dataset.amt;F.slope=wc.dataset.slope;F.reason='All';renderAll();return;}
+});
+renderAll();
+</script>
+</body>
+</html>
