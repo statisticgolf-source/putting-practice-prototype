@@ -91,7 +91,7 @@
 
   <div class="sechd">Miss reasons — why those strokes are lost</div>
   <div class="sgrid">
-    <div class="card"><h3>Coaching buckets</h3><p class="hint">Read vs Aim vs Technique — the headline split.</p><div id="cats"></div></div>
+    <div class="card"><h3>Coaching buckets</h3><p class="hint">Read vs Aim vs Technique — the headline split. Click a bucket to filter to those misses.</p><div id="cats"></div></div>
     <div class="card" style="grid-column:span 2"><h3>Miss reasons, ranked</h3><p class="hint">Share of misses in the current selection. Click a bar to keep only those.</p><div id="reasons"></div></div>
   </div>
 
@@ -151,18 +151,19 @@ for(let i=0;i<500;i++){
 }
 
 /* ---------- state + filtering ---------- */
-const F={dir:'All',amt:'All',slope:'All',dist:'All',reason:'All'};
+const F={dir:'All',amt:'All',slope:'All',dist:'All',reason:'All',cat:'All'};
 function subset(extra={}){
   const f={...F,...extra};
   return PUTTS.filter(p=>
     (f.dir==='All'||p.dir===f.dir)&&(f.amt==='All'||p.amt===f.amt)&&
     (f.slope==='All'||p.slope===f.slope)&&(f.dist==='All'||p.dist===f.dist)&&
-    (f.reason==='All'||p.reason===f.reason));
+    (f.reason==='All'||p.reason===f.reason)&&
+    (f.cat==='All'||(p.reason&&CAT[p.reason]===f.cat)));
 }
 const misses=s=>s.filter(p=>!p.made);
 const avgSG=s=>s.length?s.reduce((a,p)=>a+p.sg,0)/s.length:0;
 function sgByDim(dim,cats){
-  const sub=subset({[dim]:'All',reason:'All'});
+  const sub=subset({[dim]:'All',reason:'All',cat:'All'});
   return cats.map(c=>{const g=sub.filter(p=>p[dim]===c);return {label:c,key:c,value:avgSG(g),n:g.length};});
 }
 
@@ -248,7 +249,7 @@ function renderInsight(){
   }
   document.getElementById('headline').innerHTML=head;
   document.getElementById('comment').innerHTML=line;
-  const crumb=[['Dist',F.dist],['Break',F.dir],['Amt',F.amt],['Slope',F.slope],['Reason',F.reason]]
+  const crumb=[['Dist',F.dist],['Break',F.dir],['Amt',F.amt],['Slope',F.slope],['Bucket',F.cat],['Reason',F.reason]]
     .filter(x=>x[1]!=='All').map(x=>`${x[0]}: <b>${x[1]}</b>`).join(' › ');
   document.getElementById('crumb').innerHTML=crumb?('Zoomed in → '+crumb):'Zoomed out → all putts';
 }
@@ -265,7 +266,7 @@ function renderCharts(){
   const cat={Read:0,Aim:0,Technique:0};m.forEach(p=>cat[CAT[p.reason]]++);
   const tot=m.length||1;
   vbars('cats',['Read','Aim','Technique'].map(c=>({label:c,key:c,value:Math.round(100*cat[c]/tot)})),
-    {fmt:pctfmt,color:d=>RC[d.key]});
+    {fmt:pctfmt,color:d=>RC[d.key],filterKey:'cat',active:F.cat});
 
   const tally={};REASONS.forEach(r=>tally[r]=0);m.forEach(p=>tally[p.reason]++);
   vbars('reasons',REASONS.map(r=>({label:r,key:r,value:m.length?Math.round(100*tally[r]/m.length):0})),
@@ -278,7 +279,7 @@ function topReason(arr){
   return REASONS.slice().sort((a,b)=>t[b]-t[a])[0];
 }
 function renderWeakest(){
-  const sub=subset({dir:'All',amt:'All',slope:'All',reason:'All'});  // respects current distance only
+  const sub=subset({dir:'All',amt:'All',slope:'All',reason:'All',cat:'All'});  // respects current distance only
   const combos={};
   sub.forEach(p=>{const k=p.dir+'|'+p.amt+'|'+p.slope;(combos[k]=combos[k]||[]).push(p);});
   const ranked=Object.entries(combos).map(([k,arr])=>({k,arr,sg:avgSG(arr),n:arr.length}))
@@ -298,11 +299,13 @@ function renderAll(){renderFilters();renderInsight();renderWeakest();renderChart
 document.addEventListener('click',e=>{
   const b=e.target.closest('.seg button');
   if(b){F[b.dataset.k]=b.dataset.v;renderAll();return;}
-  if(e.target.id==='reset'){F.dir=F.amt=F.slope=F.dist=F.reason='All';renderAll();return;}
+  if(e.target.id==='reset'){F.dir=F.amt=F.slope=F.dist=F.reason=F.cat='All';renderAll();return;}
   const vb=e.target.closest('.vb');
-  if(vb&&vb.dataset.k){const k=vb.dataset.k;F[k]=(F[k]===vb.dataset.v)?'All':vb.dataset.v;renderAll();return;}
+  if(vb&&vb.dataset.k){const k=vb.dataset.k;F[k]=(F[k]===vb.dataset.v)?'All':vb.dataset.v;
+    if(k==='cat')F.reason='All'; if(k==='reason')F.cat='All';   // bucket & single reason are mutually exclusive
+    renderAll();return;}
   const wc=e.target.closest('.wchip');
-  if(wc){F.dir=wc.dataset.dir;F.amt=wc.dataset.amt;F.slope=wc.dataset.slope;F.reason='All';renderAll();return;}
+  if(wc){F.dir=wc.dataset.dir;F.amt=wc.dataset.amt;F.slope=wc.dataset.slope;F.reason=F.cat='All';renderAll();return;}
 });
 renderAll();
 </script>
